@@ -1,0 +1,290 @@
+\documentclass{article}
+\usepackage{graphicx} % Required for inserting images
+\usepackage{amsmath}
+
+\DeclareMathOperator*{\argmin}{arg\,min}
+
+\title{Optimal Control: Asteroid survey site hopping}
+\author{Jack Ryan}
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+\section{Introduction}
+
+I propose an optimal control solution for "hopping" between two locations of interest on an asteroid's surface. The initial investigation will determine the minimum-fuel trajectory for a spacecraft to transfer between two prescribed surface locations on a uniformly rotating spherical asteroid, subject to gravitational acceleration and bounded thrust, with free final time.
+
+\section{Impulsive Minimum-$\Delta V$ Transfer}
+\subsection{Problem Formulation}
+
+Derive the two-impulse minimum $\Delta V$ transfer. One impulse occurs at departure ($\mathbf{x}_0$) and the second upon arrival ($\mathbf{x}_f$). For now, assume a spherical asteroid with uniform density and a constant rotation rate. The cost function is given by the two impulse $\Delta V$ cost,
+
+\[ J = \|\Delta V_1\| + \|\Delta V_2\| \]
+
+Constraining the transfer to 2D motion in the equatorial plane simplifies the transfer parameters. Define $\theta$ as the separation angle between $\mathbf{x}_0$ and $\mathbf{x}_f$ in the asteroid's rotating frame, and $\phi$ as the inertial angle of separation. 
+
+\[ r_1 = r_2 = R \]
+\[ \mathbf{r}_{1,rot}\angle\mathbf{r}_{2,rot} = \theta \quad \quad \mathbf{r}_{1,I}\angle\mathbf{r}_{r,I} = \phi\]
+
+Rather than solving Lambert's problem, use symmetry of the resulting orbit to derive the 2-impulse cost with classic orbital elements. 
+
+\[ r = \frac{p}{1 + e \cos \nu} \]
+\[ \nu_1 = \pi - \frac{\phi}{2} \quad \quad \nu_2 = \pi + \frac{\phi}{2}\]
+\[ R = \frac{p}{1 + e \cos(\pi + \frac{\phi}{2})} \implies \boxed{ p = R\left(1 - e \cos\left(\frac{\phi}{2}\right)\right) }\]
+
+Can then define transfer orbit velocity components. Equation from ASEN 5050:
+
+\[ \mathbf{v} = \sqrt{\frac{\mu}{p}}[ e\sin\nu \hat{r} + (1 + e\cos\nu) \hat{r}_\perp ] \]
+
+Applying to $\Delta V_1$ with $\nu_1 = \pi - \frac{\phi}{2}$
+
+\[ \boxed{ v_{r,1} =  \sqrt{\frac{\mu}{p}} e \sin\frac{\phi}{2} }\]
+\[ \boxed{ v_{\theta,1} = \sqrt{\frac{\mu}{p}}\left(1 - e\cos\frac{\phi}{2}\right) = \frac{\sqrt{\mu p}}{R} } \]
+
+Transfer orbit velocity component magnitudes are equivalent at both $\Delta V_1$ and $\Delta V_2$. Applying differences based on geometry,
+
+\[ v_{r,1} = -v_{r,2} \]
+\[ v_{\theta,1} = v_{\theta,2} \]
+
+Initial and final velocities are purely tangential with equal magnitude $v_{\theta,0} = \omega R = v_{\theta,f}$. For prograde motion:
+\[ \boxed{J = 2\sqrt{v_{r,1}^2 + (v_{\theta,1} - \omega R)^2}} \]
+
+Angles $\theta$ and $\phi$ are related by asteroid rotation rate and time of flight $t_f(e, \phi)$,
+
+\[ \boxed{ \phi = mod(\theta + \omega t_f, 2\pi) } \]
+
+Use Kepler's Equation to define $t_f(e, \phi)$,
+
+\[ M = n(t - t_p) = E - e \sin E \]
+Where
+\[ n = \sqrt{\frac{\mu}{a^3}} \]
+and
+\[ \boxed{ a = \frac{p}{1-e^2} = \frac{R(1 - e\cos(\phi/2))}{1-e^2} } \]
+
+Solving for time, $t_f$ is given by differencing Kepler's equation
+\[ t_f = \sqrt{\frac{a^3}{\mu}}[(E_2 - e \sin E_2) - (E_1 - e\sin E_1)] \]
+Where, by symmetry
+\[E_2 = 2\pi - E_1 \quad \text{and} \quad \sin E_2 = -\sin E_1\]
+Giving
+\[ \boxed{t_f = 2\sqrt{\frac{a^3}{\mu}}[\pi - E_1 + e\sin E_1]} \]
+
+Relating eccentric to true anomaly and plugging in $\nu_1 = \pi - \frac{\phi}{2}$
+\[ \cos E = \frac{e + \cos \nu}{1 + e \cos\nu} \]
+\[ \boxed{E_1 = \cos^{-1}\left( \frac{e - \cos(\phi/2)}{1 - e\cos(\phi/2)}\right)}\]
+Which is legal because $0 < \nu_1 < \pi$, directly implying $0 < E < \pi$. This completes the analytical setup to solve this as a parametric optimization problem. 
+
+\subsection{Parametric Optimization}
+
+This analytical derivation yields the decision variables
+\[z = \begin{bmatrix}
+    e \\ \phi
+\end{bmatrix}\]
+with the objective
+\[ \min_z J(e, \phi) \]
+constraints... k revolutions
+\[ 0<e<1 \quad ; \quad 0<\phi<\pi  \]
+\[ g(e, \phi) = \phi - \theta - \omega t_f(e,\phi) + 2\pi k = 0 \quad \text{where } k = 0, 1, 2, ... \]
+
+\subsection*{Retrograde Transfer}
+
+With a few changes, this two-impulse maneuver can become a retrograde transfer. This is an interesting investigation because the spacecraft must overcome the surface velocity, but then the destination rotates towards it. Traveling retrograde introduces the altered cost function and targeting constraint
+
+\[ \boxed{ J = 2\sqrt{v_{r,1}^2 + (v_{\theta,1} + \omega R)^2} } \]
+\[ \boxed{ g(e,\phi) = -\phi - \theta - \omega t_f(e,\phi) + 2\pi k} \]
+
+Initial investigations found that there does exist a critical separation angle $\theta_{crit}$ at which retrograde motion becomes cheaper. To inspect this phenomenon as a function of asteroid rotation rate, normalize by circular rotation rate
+\[ \omega_c = \sqrt{\frac{\mu}{R^3}} \]
+\[ \bar{\omega} = \frac{\omega}{\omega_c} = \omega \sqrt{\frac{R^3}{\mu}} = \frac{\omega R}{\sqrt{\mu/R}} = \frac{v_{surface}}{v_{circ}} \]
+Using this, $\theta_{crit}$ can be determined for a range of dimensionless asteroid rotation rates. 
+\[ 0 \leq \bar{\omega} < 1 \]
+Where $\bar{\omega} = 1$ describes an asteroid whose surface rotates at local circular velocity. Normalize cost function...
+\[ \bar{J} = \frac{J}{\sqrt{\mu/R}} \text{ and } \bar{p} = \frac{p}{R} = 1 - e\cos\frac{\phi}{2}\]
+\[ \boxed{\bar{J} = 2\sqrt{\frac{e^2\sin^2(\phi/2)}{\bar{p}} + (s\sqrt{\bar{p}} - \bar{\omega}})^2 } \]
+Similarly, defining
+\[ \bar{t}_f = t_f\sqrt{\frac{\mu}{R^3}} \]
+\[ \boxed{g = s\phi - \theta - \bar{\omega}t_f + 2\pi k = 0} \]
+where $s \in \{-1, 1\}$  defines prograde or retrograde. 
+
+\section{Continuous Minimum fuel Optimal Control}
+
+Cost function for minimum fuel usage has the form 
+
+\[
+J = K(\mathbf{x_f}, t_f) + \int_{t_0}^{t_f} L(\mathbf{x}, \mathbf{u}, t) d\tau
+\]
+
+with 
+
+\[
+\boxed{K(\mathbf{x_f}, t_f) = 0} \quad \boxed{L(\mathbf{x}, \mathbf{u}, t) = \|\mathbf{u}\|}
+\]
+For the initial investigation, assume: \\
+- Spherical asteroid with uniform density   \\
+- Constant rotation rate                    \\
+- Point mass gravity                        \\
+- Constant spacecraft mass                  \\
+- Bounded, omnidirectional thrust           \\
+- No external accelerations                 \\
+- Final time free                           \\
+- 2D equatorial motion                      \\
+
+Motion is initially limited to inspect optimality with respect to asteroid rotation. This analysis will then be expanded to include out-of-plane asteroid rotation in 3D coordinates. 
+
+\[
+\mathbf{x} =
+\begin{bmatrix}
+    x\\y\\ v_x \\ v_y
+\end{bmatrix}
+\quad \quad
+\mathbf{u} = 
+\begin{bmatrix}
+    u_x \\ u_y
+\end{bmatrix}
+\]
+
+With simple equations of motion: 
+
+\[
+\mathbf{\dot{r}} = \mathbf{v} 
+\quad \quad 
+\mathbf{\dot{v}} = -\frac{\mu}{r^3}\mathbf{r} + \mathbf{u}
+\]
+
+Let the asteroid have constant radius $R$ and rotation rate $\omega$. Because motion is in the plane with the asteroid's rotation, define $\theta=0^\circ$ as our initial point and $\theta_f=\theta$ as our target angular separation. Giving initial conditions
+
+\[
+\mathbf{x_0} = 
+\begin{bmatrix}
+    R \\ 0
+\end{bmatrix}
+\quad \quad 
+\mathbf{v_0} = 
+\begin{bmatrix}
+    0 \\ R\omega
+\end{bmatrix}
+\]
+and final conditions
+\[
+\mathbf{x_f} = R
+\begin{bmatrix}
+    \cos(\theta + \omega t_f) \\
+    \sin(\theta + \omega t_f)
+\end{bmatrix}
+\quad \quad 
+\mathbf{v_f} = \omega R
+\begin{bmatrix}
+    -\sin(\theta + \omega t_f) \\
+    \cos(\theta + \omega t_f) 
+\end{bmatrix}
+\]
+
+It follows that the constraints are
+
+\[
+\mathbf{g}(\mathbf{x_0}, t_0) = 
+\begin{bmatrix}
+    t_0 \\
+    x_0 - R \\
+    y_0 \\
+    v_{x,0} \\
+    v_{y,0} - R\omega
+\end{bmatrix} = 0
+\]
+and
+\[
+\mathbf{g}(\mathbf{x_f}, t_f) = 
+\begin{bmatrix}
+    x_f - \cos(\theta + \omega t_f) \\
+    y_f - \sin(\theta + \omega t_f) \\
+    v_{x,f} + \omega R \sin(\theta + \omega t_f) \\
+    v_{y,f} - \omega R \cos(\theta + \omega t_f)
+\end{bmatrix} = 0
+\]
+
+\section{Necessary Conditions}
+
+Hamiltonian
+\begin{align*}    
+    H(\mathbf{x}, \mathbf{p}, \mathbf{u}, t) &= L(\mathbf{x}, \mathbf{u}, t) + \mathbf{p} \cdot f(\mathbf{x}, \mathbf{u}, t) \\
+    &= \|\mathbf{u}\| + \mathbf{p_r^T v} - \frac{\mu}{r^3}\mathbf{p_v^T r} + \mathbf{p_v^T u}
+\end{align*}
+
+From which the optimal control policy follows
+
+\begin{align*}
+    \mathbf{u}^*(\mathbf{x},\mathbf{p},t) &= \argmin_{\mathbf{u}} H(\mathbf{x},\mathbf{p},\mathbf{u},t) \\
+    &= \argmin_{\mathbf{u}} (\|\mathbf{u}\| + \mathbf{p}_v^T \mathbf{u})
+\end{align*}
+
+Because $||\mathbf{u}||$ is always positive, optimal thrust direction is
+
+\[ \hat{\mathbf{u}}^* = -\hat{\mathbf{p}}_v = -\frac{\mathbf{p}_v}{\|\mathbf{p}_v\|} \]
+
+Returning to the optimal control policy, let $u = \|\mathbf{u}\|$ and use the fact $\mathbf{p}_v \cdot \mathbf{u}^* = \|\mathbf{p}_v\|\|\mathbf{u}^*\|\cos\theta = - \|\mathbf{p}_v\|u^*$
+
+\[
+\mathbf{u}^* = \argmin_{0 \leq u \leq u_{max}} [u(1 - \|\mathbf{p}_v\|)]
+\]
+
+\[ \boxed{
+\mathbf{u}^* = \begin{cases}
+    0 & \text{if } \|\mathbf{p}_v\| < 1 \\
+    -u_{max}\frac{\mathbf{p}_v}{\|\mathbf{p}_v\|} & \text{if } \|\mathbf{p}_v\| > 1 \\
+    [0, u_{max}] & \text{if } \|\mathbf{p}_v\| = 1
+\end{cases}}
+\]
+
+\[
+H^* = \begin{cases}
+     \mathbf{p_r^T v} - \frac{\mu}{r^3}\mathbf{p_v^T r} & \text{if } \|\mathbf{p}_v\| < 1\\
+      u_{max}(1 - \|\mathbf{p}_v\|) + \mathbf{p_r^T v} - \frac{\mu}{r^3}\mathbf{p_v^T r} & \text{if } \|\mathbf{p}_v\| > 1
+\end{cases}
+\]
+
+\subsection{Costate Dynamics}
+
+\begin{align*}
+\dot{\mathbf{p}}_r &= -\frac{\partial H^*}{\partial \mathbf{r}} \\ 
+&= \mu \left[r^{-3}\frac{\partial}{\partial \mathbf{r}}(\mathbf{p}_v^T \mathbf{r}) + \mathbf{p}_v^T \mathbf{r}\frac{\partial}{\partial \mathbf{r}}((\mathbf{r}^T \mathbf{r})^{-3/2}) \right] \\
+&= \frac{\mu}{r^3}\mathbf{p}_v + \mu\mathbf{p}_v^T \mathbf{r} \left(-\frac{3}{2}(\mathbf{r}^T \mathbf{r})^{-5/2}(2\mathbf{r})\right)v \\
+&= \frac{\mu}{r^3} \left(\mathbf{p}_v - \frac{3}{r^2}(\mathbf{p}_v^T\mathbf{r})\mathbf{r} \right) \\
+&\boxed{= \frac{\mu}{r^3} \left( I - \frac{3 \mathbf{rr}^T}{r^2} \right) \mathbf{p}_v } \\
+\dot{\mathbf{p}}_v &= -\frac{\partial H^*}{\partial \mathbf{v}} \\
+&\boxed{= - \mathbf{p}_r}
+\end{align*}
+
+
+% 4. Continuous trajectory optimization
+% - Performance index.
+% - Hamiltonian.
+% - Optimal control policy.
+% - Costate dynamics.
+% - Transversality conditions.
+% - Numerical solution method.
+
+% 5. Sensitivity analysis
+% - Uncertainty model.
+% - Landing dispersion metric.
+% - Monte Carlo methodology.
+% - Pareto optimality.
+
+
+\section{Results and Discussion}
+\subsection{Two-Impulse Results}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{}
+    \caption{Caption}
+    \label{fig:placeholder}
+\end{figure}
+
+\subsection{Prograde Versus Retrograde}
+
+% Interesting result: for retrograde transfers, as $\bar{\omega}$ becomes large for a limited k = 1 rotation (retrograde is min k = 1) it is optimal to thrust vertically, allowing the asteroid to rotate underneath. Effectively a parabolic transfer. The equations break down...
+
+\subsection{Impulsive Versus Continuous Trajectories}
+
+\end{document}
